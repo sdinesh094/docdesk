@@ -18,20 +18,20 @@ function viewDocuments() {
   if (!cos.length) return go('letterheads');
   const co = Store.get('companies', App.lastCo) || cos[0], mine = Store.all('docs').filter(d => d.template).sort((a, b) => a.title.localeCompare(b.title)), docs = Store.all('docs').filter(d => !d.template).sort((a, b) => b.updated - a.updated);
   const sheet = (id, art, title, about, rm) => `<div class="sheet"><button data-new="${esc(id)}">${art}<strong>${esc(title)}</strong><small>${esc(about)}</small></button>${rm ? `<button class="rm" data-rm="${esc(id)}" aria-label="Delete template ${esc(title)}">Delete</button>` : ''}</div>`;
-  const pdfArt = (() => { const a = headerArt(co, co.paper), W = a.m.W, h = co.layout.height; return `<svg viewBox="0 0 ${W} 600" aria-hidden="true"><rect width="${W}" height="600" fill="#fff"/>${a.s}<rect x="${MARGIN}" y="${h + 6}" width="${W - 2 * MARGIN}" height="${540 - h}" rx="8" fill="none" stroke="#a3260d" stroke-width="5" stroke-dasharray="18 12"/><text x="${W / 2}" y="${h + (560 - h) / 2 + 22}" text-anchor="middle" font-size="84" font-weight="700" font-family="'DD DM Sans',sans-serif" fill="#a3260d">PDF</text></svg>`; })();
   v.innerHTML = `<section class="desk pad"><div class="row"><h1 class="grow">New document</h1><label class="row"><span>Letterhead</span><select id="h-co">${cos.map(c => `<option value="${esc(c.id)}" ${c.id === co.id ? 'selected' : ''}>${esc(c.name || 'No name yet')}</option>`).join('')}</select></label></div>
-    <div class="sheets">${TEMPLATES.map(t => sheet(t.id, pageArt(co, t.html), t.title, t.about)).join('')}${mine.map(t => sheet(t.id, pageArt(co, t.html), t.title, 'Your template', true)).join('')}${sheet('pdf', pdfArt, 'Use a PDF', 'Put your letterhead on it')}</div></section>
+    <div class="drop big" id="h-drop"><strong>Upload a text file or PDF with your information</strong><span>DocDesk creates the document from it, such as an offer letter, on the ${esc(co.name || 'chosen')} letterhead.</span><button class="main" id="h-up">Choose a file</button></div>
+    <h2 class="or">Or start from a page</h2><div class="sheets">${TEMPLATES.map(t => sheet(t.id, pageArt(co, t.html), t.title, t.about)).join('')}${mine.map(t => sheet(t.id, pageArt(co, t.html), t.title, 'Your template', true)).join('')}</div></section>
   <section class="pad"><div class="row"><h2 class="grow">Your documents</h2>${docs.length > 5 ? '<input id="h-find" style="max-width:260px" placeholder="Find a document" aria-label="Find a document">' : ''}</div><ul class="docs" id="h-list"></ul></section>`;
   const list = () => { const q = ($('#h-find')?.value || '').toLowerCase(), hit = docs.filter(d => (d.title + ' ' + (Store.get('companies', d.company)?.name || '') + ' ' + Object.values(d.blanks || {}).join(' ')).toLowerCase().includes(q)); $('#h-list').innerHTML = hit.map(d => `<li data-id="${esc(d.id)}"><button class="open" data-act="open"><strong>${esc(d.title)}</strong><small>${esc(Store.get('companies', d.company)?.name || 'Letterhead deleted')}, ${esc(when(d.updated))}${d.kind === 'pdf' ? ', from a PDF' : ''}</small></button><button data-act="copy">Copy</button><button data-act="del">Delete</button></li>`).join('') || `<li>${docs.length ? 'Nothing matches that.' : 'Nothing here yet. Pick a page above to start.'}</li>`; };
   list(); if ($('#h-find')) $('#h-find').oninput = list;
+  const up = f => createFrom(f, co); $('#h-up').onclick = async () => { const f = await pickFile(FILES); if (f) up(f); }; dropZone($('#h-drop'), up);
   $('#h-co').onchange = e => { App.lastCo = e.target.value; Store.kv('last-company', App.lastCo); viewDocuments(); };
   v.onclick = async e => {
     const n = e.target.closest('[data-new]'), rm = e.target.closest('[data-rm]'), a = e.target.closest('[data-act]');
     if (rm) { const t = Store.get('docs', rm.dataset.rm); if (t && await ask({title: `Delete the template “${t.title}”?`, text: 'Documents already made from it stay.', ok: 'Delete', danger: true})) { await Store.del('docs', t.id); viewDocuments(); } return; }
     if (n) {
-      const id = n.dataset.new; let d;
-      if (id === 'pdf') { const f = await pickFile('application/pdf,.pdf'); if (!f) return; try { toast('Reading your PDF…'); const p = await importPdf(f); d = newDoc(co, {title: f.name.replace(/\.pdf$/i, ''), kind: 'pdf', pdf: p, numbers: false, footer: false}); if (p.lost) toast('Some notes or stamps in this PDF could not be copied. Check the preview.'); else $('#toast').textContent = ''; } catch (x) { return toast(x.message); } }
-      else { const t = TEMPLATES.find(x => x.id === id) || Store.get('docs', id); if (!t) return; const {html, header, footer, footerText, numbers, font, size} = t; d = newDoc(co, t.template ? {title: t.title, html, header, footer, footerText, numbers, font, size} : {title: t.title, html}); }
+      const id = n.dataset.new, t = TEMPLATES.find(x => x.id === id) || Store.get('docs', id); if (!t) return; const {html, header, footer, footerText, numbers, font, size} = t;
+      const d = newDoc(co, t.template ? {title: t.title, html, header, footer, footerText, numbers, font, size} : {title: t.title, html});
       await Store.put('docs', d); return go('doc-' + d.id);
     }
     if (!a) return; const d = Store.get('docs', a.closest('[data-id]').dataset.id); if (!d) return;
@@ -106,7 +106,7 @@ function viewDocument(id) {
   const sync = () => { const e = ed(); if (e && !proposal) { const n = cleanHtml(e.innerHTML); if (n !== doc.html) { doc.html = n; return true; } } return false; };
   function body() {
     const b = $('#body'); if (doc.kind === 'pdf') return pdfBody(b);
-    b.innerHTML = `<div id="ai-wrap"></div><fieldset id="bl" hidden><legend>Fill in the blanks</legend><div class="blanks" id="bl-list"></div><div id="bl-auto"></div></fieldset>
+    b.innerHTML = `<div class="drop slim" id="up-drop"><span><strong>Upload your information</strong><small>Text file or PDF. DocDesk puts it into this document.</small></span><button id="up-btn">Choose a file</button></div><div id="ai-wrap"></div><fieldset id="bl" hidden><legend>Fill in the blanks</legend><div class="blanks" id="bl-list"></div><div id="bl-auto"></div></fieldset>
       <div><div class="tools" id="tools" role="toolbar" aria-label="Text tools"><select id="t-style" aria-label="Text style"><option value="p">Normal text</option><option value="h1">Title</option><option value="h2">Heading</option><option value="h3">Small heading</option></select>
       <button data-c="bold" aria-label="Bold"><b>B</b></button><button data-c="italic" aria-label="Italic"><i>I</i></button><button data-c="underline" aria-label="Underline"><u>U</u></button><button data-c="insertUnorderedList">List</button><button data-c="insertOrderedList">1. List</button>
       <select id="t-align" aria-label="Line up text"><option value="justifyLeft">Left</option><option value="justifyCenter">Centre</option><option value="justifyRight">Right</option><option value="justifyFull">Both sides</option></select>
@@ -124,7 +124,7 @@ function viewDocument(id) {
     });
     e.addEventListener('keydown', ev => { const k = ev.key.toLowerCase(); if ((ev.ctrlKey || ev.metaKey) && (k === 'z' || k === 'y')) { ev.preventDefault(); k === 'y' || ev.shiftKey ? redo() : undo(); return; } if (ev.key === 'Tab') { const td = cell(); if (!td) return; ev.preventDefault(); const all = [...td.closest('table').querySelectorAll('td,th')], i = all.indexOf(td) + (ev.shiftKey ? -1 : 1); if (i === all.length) { rowAdd(td); return; } if (all[i]) caret(all[i]); } });
     e.addEventListener('click', ev => pickImg(ev.target.tagName === 'IMG' ? ev.target : null));
-    dropZone(e, f => /^image\//.test(f.type) ? addPicture(f) : toast('To use a PDF, go to Documents and choose “Use a PDF”.'));
+    dropZone(e, f => /^image\//.test(f.type) ? addPicture(f) : upload(f)); dropZone($('#up-drop'), upload); $('#up-btn').onclick = async () => { const f = await pickFile(FILES); if (f) upload(f); };
   }
   const typed = debounce(() => { if (proposal) return; record(); if (sync()) { blanks(); changed(); } }, 300);
   leaving.first(() => { if (doc.kind === 'text' && sync()) { doc.updated = Date.now(); saving(Store.put('docs', doc)); } });
@@ -135,6 +135,17 @@ function viewDocument(id) {
     const own = ks.filter(k => !auto[k]), given = ks.filter(k => auto[k]);
     $('#bl-list').innerHTML = own.map(one).join(''); $('#bl-auto').innerHTML = given.length ? `<details class="more"><summary>Filled in for you: ${esc(given.map(labelOf).join(', '))}</summary><div class="blanks">${given.map(one).join('')}</div></details>` : '';
     $$('[data-b]', v).forEach(t => { const grow = () => { t.style.height = '42px'; if (t.scrollHeight > 44) t.style.height = Math.min(160, t.scrollHeight + 2) + 'px'; }; grow(); t.oninput = () => { grow(); if (t.value) doc.blanks[t.dataset.b] = t.value; else delete doc.blanks[t.dataset.b]; t.parentElement.classList.toggle('empty', !t.value && !auto[t.dataset.b]); changed(); }; });
+  }
+
+  // Information from a file, put into this document.
+  async function upload(file) {
+    if (proposal) return toast('Keep or drop Claude’s version first.'); if (!co()) return toast('Pick a letterhead first.'); sync(); let f; try { toast('Reading your file…'); f = await readFile(file, co()); $('#toast').textContent = ''; } catch (e) { return uploadError(e); }
+    const c = await askFile(f, {co: co(), doc}); if (!c || dead) return; const was = copy({html: doc.html, blanks: doc.blanks, footer: doc.footer, footerText: doc.footerText, kind: doc.kind, pdf: doc.pdf, numbers: doc.numbers}), redraw = () => { body(); $('#d-footer').checked = doc.footer; $('#d-ftext').value = doc.footerText; changed(); };
+    const undoIt = msg => toast(msg, 'Undo', () => { if (dead) return; const kind = doc.kind; Object.assign(doc, was); if (kind !== doc.kind) { Store.put('docs', doc); route(); } else redraw(); });
+    if (c.how === 'claude') { doc.ai = true; doc.source = f.scanned ? null : {name: f.name, text: c.text}; doc.aiWant = c.want; aiBox(); return run(false, {want: c.want, shape: doc.html, pics: f.scanned ? await pagePictures(f.bytes) : []}); }
+    if (c.how === 'pages') { try { doc.pdf = await importPdf(file); } catch (e) { return uploadError(e); } doc.kind = 'pdf'; doc.numbers = false; await Store.put('docs', doc); route(); return undoIt('Your PDF pages are now on the letterhead.'); }
+    if (c.how === 'words') { doc.html = c.html; if (c.footer) { doc.footer = true; doc.footerText = c.footer; } redraw(); return undoIt('Your text is in the document.'); }
+    doc.html = cleanHtml(withRows(doc.html, c.match.extra)); doc.blanks = {...doc.blanks, ...c.match.set}; redraw(); const n = blanksIn(doc.html).filter(k => !doc.blanks[k] && !autoBlanks(co())[k]).length; undoIt(n ? `Details filled in. ${n} blank${n > 1 ? 's' : ''} still empty.` : 'Details filled in. No blanks left.');
   }
 
   // ---------- toolbar ----------
@@ -218,20 +229,20 @@ function viewDocument(id) {
       if (!busy) { $$('[data-look]', w).forEach(b => b.onclick = () => { look = b.dataset.look; showEd(); aiBox(); }); $('#aiw-keep').onclick = () => { doc.html = proposal.html; endAi(); record(); toast('Kept.', 'Undo', () => { if (!dead) undo(); }); }; $('#aiw-drop').onclick = () => endAi(); }
       return;
     }
-    w.innerHTML = `<label class="tick"><input type="checkbox" id="aiw-on" ${doc.ai ? 'checked' : ''}>Let Claude write or change the text</label>${doc.ai ? `<div class="box claude"><label class="field"><span>Tell Claude what you need</span><textarea id="aiw-want" rows="3" placeholder="Write an offer letter for a part-time designer, with a three-month trial period">${esc(want)}</textarea></label><div class="row"><button class="main" id="aiw-new">Write a new one</button>${has ? '<button id="aiw-edit">Change my text</button>' : ''}<small id="aiw-scope"></small></div>${err ? `<p class="warn">${esc(err)}</p>` : ''}<small>${AI.ready() ? 'Your request and this document’s text are sent to Claude when you press a button. Values you typed in the blanks are not sent.' : esc(AI.why())}</small></div>` : ''}`;
+    w.innerHTML = `<label class="tick"><input type="checkbox" id="aiw-on" ${doc.ai ? 'checked' : ''}>Let Claude write or change the text</label>${doc.ai ? `<div class="box claude"><label class="field"><span>Tell Claude what you need</span><textarea id="aiw-want" rows="3" placeholder="Write an offer letter for a part-time designer, with a three-month trial period">${esc(want)}</textarea></label><div class="row"><button class="main" id="aiw-new">Write a new one</button>${has ? '<button id="aiw-edit">Change my text</button>' : ''}<small id="aiw-scope"></small></div>${doc.source ? `<div class="row"><small>Claude also reads your file: ${esc(doc.source.name)}</small><button class="quiet" id="aiw-nofile">Remove file</button></div>` : ''}${err ? `<p class="warn">${esc(err)}</p>` : ''}<small>${AI.ready() ? 'Your request, this document’s text and the file above, if there is one, are sent to Claude when you press a button. Values you typed in the blanks are not sent.' : esc(AI.why())}</small></div>` : ''}`;
     $('#aiw-on').onchange = e => { doc.ai = e.target.checked; save(); aiBox(); };
     if (!doc.ai) return; $('#aiw-want').oninput = e => { doc.aiWant = e.target.value; save(); };
-    $('#aiw-new').onclick = () => run(false); $('#aiw-edit')?.addEventListener('click', () => run(true)); scope();
+    $('#aiw-nofile')?.addEventListener('click', () => { doc.source = null; save(); aiBox(); }); $('#aiw-new').onclick = () => run(false); $('#aiw-edit')?.addEventListener('click', () => run(true)); scope();
   }
   function showEd() { const e = ed(), p = !!proposal; e.contentEditable = p ? 'false' : 'true'; $('#tools').hidden = p; e.innerHTML = p && look === 'new' ? proposal.html : cleanHtml(doc.html); sizes(); mark(); blanks(); if (!proposal?.busy) preview(); }
   function endAi() { proposal = null; part = null; savedRange = null; showEd(); aiBox(); blanks(true); changed(); }
-  async function run(edit) {
-    const want = $('#aiw-want').value.trim(); if (!want) return $('#aiw-want').focus(); if (!AI.ready()) return aiBox(false, AI.why()); sync();
+  async function run(edit, job) {
+    const want = job ? job.want || `Write the ${job.kind || doc.title} using the facts in the file.` : $('#aiw-want').value.trim() || (doc.source && !edit ? `Write the ${doc.title} using the facts in the file.` : ''); if (!want) return $('#aiw-want').focus(); if (!AI.ready()) return aiBox(false, AI.why()); sync();
     const pk = edit ? pickPart() : null; part = pk && {a: path(pk.r.startContainer, pk.r.startOffset), z: path(pk.r.endContainer, pk.r.endOffset), inline: pk.inline, html: pk.html};
     const live = part ? ed().cloneNode(true) : null; ctl = new AbortController(); proposal = {html: doc.html, busy: true}; look = 'new'; const mine = proposal; aiBox(true); showEd(); const src = part;
     const place = t => { const h = AI.html(t); if (!src) return h; ed().innerHTML = live.innerHTML; return withPart(src, h); };
     try {
-      let lastT = 0; const r = await AI.ask(AI.writePrompt({want, html: edit ? (part ? part.html : doc.html) : '', part: !!part, co: co() || newCompany(), title: doc.title}), {signal: ctl.signal, onText: t => { if (dead || proposal !== mine || src || Date.now() - lastT < 250) return; lastT = Date.now(); ed().innerHTML = AI.html(t.replace(/<[^>]*$/, '')); mark(); }});
+      let lastT = 0; const r = await AI.ask(AI.writePrompt({want, html: edit ? (part ? part.html : doc.html) : '', part: !!part, co: co() || newCompany(), title: job?.kind || doc.title, source: part ? '' : doc.source?.text, shape: job?.shape, pictures: !!job?.pics?.length}), {signal: ctl.signal, images: job?.pics || [], onText: t => { if (dead || proposal !== mine || src || Date.now() - lastT < 250) return; lastT = Date.now(); ed().innerHTML = AI.html(t.replace(/<[^>]*$/, '')); mark(); }});
       if (dead || proposal !== mine) return; const html = place(r.text); if (!parse(html).textContent.trim()) throw new Error('Claude sent nothing usable back. Try again.');
       proposal = {html, cut: r.cut}; showEd(); aiBox();
     } catch (e) { if (dead) return; proposal = null; part = null; showEd(); aiBox(false, e.stopped ? '' : e.message); }
@@ -242,10 +253,11 @@ function viewDocument(id) {
     const s = doc.pdf, n = s?.pages.length || 0; curPage = Math.min(curPage, Math.max(0, n - 1));
     b.innerHTML = `<div class="drop" id="drop"><strong>${s ? esc(s.name) : 'Drop a PDF here'}</strong>${s ? `<small>${n} page${n > 1 ? 's' : ''}. The words stay exactly as they are.</small>` : ''}<button id="b-choose">${s ? 'Use another PDF' : 'Choose a PDF'}</button></div>
       ${s ? `<h2>What to keep from each page</h2><p>Drag the blue edges to cut off an old letterhead or empty space.</p><div class="row"><label class="row"><span>Page</span><select id="c-page">${s.pages.map((_, i) => `<option value="${i}" ${i === curPage ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>${n > 1 ? `<label class="row"><span>Cut</span><select id="c-scope"><option value="one">this page only</option><option value="all">all pages the same</option></select></label>` : ''}</div>
-      <div class="crop" id="crop"></div><div class="row"><button id="c-auto">Cut empty edges for me</button><button id="c-full">Keep whole pages</button></div>` : ''}`;
+      <div class="crop" id="crop"></div><div class="row"><button id="c-auto">Cut empty edges for me</button><button id="c-full">Keep whole pages</button></div><h2>Need to change the words?</h2><div class="row"><button id="c-words">Turn this PDF into text I can edit</button></div>` : ''}`;
     const load = async f => { try { toast('Reading your PDF…'); doc.pdf = await importPdf(f); $('#toast').textContent = ''; if (doc.pdf.lost) toast('Some notes or stamps in this PDF could not be copied. Check the preview.'); if (/^Untitled/.test(doc.title)) { doc.title = f.name.replace(/\.pdf$/i, ''); $('#title').value = doc.title; } curPage = 0; pdfBody(b); changed(); } catch (e) { toast(e.message); } };
     $('#b-choose').onclick = async () => { const f = await pickFile('application/pdf,.pdf'); if (f) load(f); }; dropZone($('#drop'), load);
     if (!s) return; const sc = () => $('#c-scope')?.value || 'one';
+    $('#c-words').onclick = async () => { try { toast('Reading your PDF…'); const f = await readPdf(s.bytes, co()); if (f.scanned) return toast('This PDF is a scan, so its words cannot be read here.'); doc.kind = 'text'; doc.html = f.html; if (f.footer) { doc.footer = true; doc.footerText = f.footer; } await Store.put('docs', doc); route(); toast('Your words are ready to edit.', 'Undo', () => { doc.kind = 'pdf'; Store.put('docs', doc); route(); }); } catch (e) { uploadError(e); } };
     $('#c-page').onchange = e => { curPage = +e.target.value; cropper(); };
     $('#c-auto').onclick = () => { s.crop = {}; s.trim = true; cropper(); changed(); }; $('#c-full').onclick = () => { s.crop = {}; s.trim = false; cropper(); changed(); };
     async function cropper() {
@@ -263,4 +275,5 @@ function viewDocument(id) {
   }
   const woke = () => { if (doc.kind === 'text' && !proposal) aiBox(); }; document.addEventListener('claude-ready', woke); leaving(() => document.removeEventListener('claude-ready', woke));
   segs(); body(); if (ed()) sizes(); preview.now();
+  if (App.job?.id === doc.id) { const j = App.job; App.job = null; run(false, {...j, shape: doc.html}); }
 }

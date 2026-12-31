@@ -38,6 +38,8 @@ input[type=color]{width:46px;height:42px;padding:3px;border:1px solid var(--line
 .docs{list-style:none;margin:14px 0 0;padding:0}.docs li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
 .docs .open{flex:1 1 260px;display:block;text-align:left;border:0;padding:6px 8px;margin-left:-8px;background:none}.docs .open:hover{background:var(--hit)}.docs .open strong{display:block;overflow-wrap:anywhere}
 .cards{display:grid;gap:26px;margin-top:20px}.card .lh{box-shadow:0 1px 0 rgba(0,0,0,.35),0 10px 22px rgba(70,45,0,.2)}.card a{display:block}.card .row{margin-top:10px}.card h2{flex:1}
+.drop.big{background:var(--bg);color:var(--ink);border:2px dashed var(--ink);margin-top:20px;padding:26px 20px}.drop.big strong{font-size:21px;line-height:1.25}.desk h2.or{margin-top:28px}.drop.slim{display:flex;flex-wrap:wrap;gap:10px 16px;padding:12px 14px;text-align:left;border-color:var(--ink)}.drop.slim span{flex:1 1 220px}.drop.slim small{display:block}
+dialog.wide{width:min(760px,calc(100vw - 32px))}.picks{display:grid;gap:8px;margin-top:14px}.pick{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:9px;padding:11px 14px;cursor:pointer}.pick:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--hit)}.pick input{width:20px;height:20px;margin:3px 0 0;flex:none;accent-color:var(--act)}.pick small{display:block;overflow-wrap:anywhere}.pick.off{opacity:.62;cursor:default}
 /* letterhead editor */
 .stage{max-width:min(860px,96vh);margin:0 auto;box-shadow:0 1px 0 rgba(0,0,0,.35),0 10px 24px rgba(70,45,0,.24);background:#fff;user-select:none;-webkit-user-select:none}
 .stage svg{display:block;width:100%;height:auto;background:#fff}

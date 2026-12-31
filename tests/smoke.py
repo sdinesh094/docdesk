@@ -41,11 +41,18 @@ with sync_playwright() as p:
     c = canvas.Canvas(str(TMP / "in.pdf"), pagesize=(612, 792))
     for i in range(3): c.drawString(72, 700, f"Original page {i + 1}"); c.showPage()
     c.save(); pg.goto(URL + "#documents")
-    with pg.expect_file_chooser() as f: pg.click('[data-new="pdf"]')
-    f.value.set_files(str(TMP / "in.pdf")); pg.wait_for_selector("#crop canvas"); ready(); t = text(pdf("over.pdf")); check("letterhead on an uploaded PDF", len(t) == 3 and all("Example Company Ltd" in x and f"Original page {i + 1}" in x for i, x in enumerate(t)), t)
+    def upload(path):
+        pg.goto(URL + "#documents"); pg.wait_for_selector("#h-up")
+        with pg.expect_file_chooser() as f: pg.click("#h-up")
+        f.value.set_files(str(path)); pg.wait_for_selector("#ff-ok")
+    upload(TMP / "in.pdf"); pg.check("[value=pages]"); pg.click("#ff-ok"); pg.wait_for_selector("#crop canvas"); ready(); t = text(pdf("over.pdf")); check("letterhead on an uploaded PDF", len(t) == 3 and all("Example Company Ltd" in x and f"Original page {i + 1}" in x for i, x in enumerate(t)), t)
+
+    upload(pathlib.Path(__file__).resolve().parent.parent / "examples/Offer details.txt"); pg.click("#ff-ok"); ready(); offer = pdf("made.pdf"); t = " ".join(text(offer))
+    check("offer letter made from a text file", all(x in t for x in ["Alex Morgan", "US$110,000", "Friday, 15 January 2027", "Probation", "3 months", "plan new features"]), t)
+    upload(offer); check("a finished PDF is offered as it is", pg.is_checked("[value=words]")); pg.click("#ff-ok"); ready(); t = pg.inner_text("#ed"); check("words of a PDF can be edited", "Offer of employment" in t and "Probation" in t, t)
 
     pg.goto(URL + "#letterhead-co-example"); pg.wait_for_selector("#stage [data-part=logo]"); at = lambda: pg.evaluate("JSON.stringify(Store.get('companies', 'co-example').layout)"); was = at()
     r = pg.locator("#stage [data-part=address]").bounding_box(); x, y = r["x"] + 20, r["y"] + 10; pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + 90, y + 40, steps=5); pg.mouse.up(); pg.wait_for_timeout(100); moved = at(); pg.click("#b-undo"); check("drag a part, then undo", moved != was and at() == was)
-    b2 = json.loads(pg.evaluate("Store.backup()")); check("backup holds everything", len(b2["docs"]) == 4 and len(b2["companies"]) == 1 and "claude-key" not in json.dumps(b2))
+    b2 = json.loads(pg.evaluate("Store.backup()")); check("backup holds everything", len(b2["docs"]) == 6 and len(b2["companies"]) == 1 and "claude-key" not in json.dumps(b2))
     check("no errors on the page", not errors, errors); b.close()
 sys.exit(1 if bad else 0)

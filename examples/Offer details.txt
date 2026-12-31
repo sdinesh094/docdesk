@@ -1,0 +1,15 @@
+Name: Alex Morgan
+Address: 123 Example Street
+Sampletown, USA 00000
+Job title: Software Engineer
+Start date: Monday, 1 February 2027
+Pay: US$110,000 per year, before tax
+Hours: Full time, 40 hours per week
+Place of work: Remote
+Reports to: Head of Engineering
+Reply by: Friday, 15 January 2027
+Probation: 3 months
+
+Duties:
+- Build and maintain the software our customers use
+- Work with the product team to plan new features

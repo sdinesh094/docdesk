@@ -1,5 +1,5 @@
 // Start-up, moving between screens, saving files, settings and backups.
-const App = {lastCo: '', gone: [], first: []};
+const VERSION = '1.1', App = {lastCo: '', gone: [], first: [], job: null};
 const go = h => { if (location.hash === '#' + h) route(); else location.hash = h; };
 const leaving = fn => App.gone.push(fn); leaving.first = fn => App.first.push(fn);
 let savingN = 0;
@@ -30,7 +30,7 @@ async function openSettings() {
     <section><h3>Claude</h3>${AI.hosted() ? `<p>${AI.view ? 'Here, Claude runs on your own Claude account, so no key is needed. It counts towards your Claude usage.' : 'Claude is not available in this view.'}</p>` : `<p>Only needed if you want Claude to write text or fix layouts. Get a key at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>. It is charged separately from a Claude subscription.</p>
       <label class="field"><span>API key</span><input type="password" id="s-key" autocomplete="off" placeholder="${AI.key ? 'A key is saved. Paste a new one to replace it' : 'sk-ant-…'}"></label><label class="field"><span>Model</span><select id="s-model">${[...new Set([AI.model, ...AI.models])].map(m => `<option ${m === AI.model ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
       <div class="row"><button id="s-check">Check and save key</button>${AI.key ? '<button id="s-forget">Remove key</button>' : ''}</div><p id="s-msg" role="status"></p><small>The key is kept on this computer. It is never put in a backup.</small>`}</section>
-    <div class="acts"><button id="s-close">Close</button></div>`;
+    <div class="acts"><small style="margin-right:auto;align-self:center">DocDesk version ${VERSION}</small><button id="s-close">Close</button></div>`;
   document.body.append(d); d.showModal(); const end = () => { d.close(); d.remove(); }; $('#s-close', d).onclick = end; d.addEventListener('cancel', e => { e.preventDefault(); end(); });
   const toFolder = async h => { try { if (!h) { h = await window.showDirectoryPicker({mode: 'readwrite', id: 'docdesk'}); await Store.kv('backup-folder', h); } else if (await h.queryPermission({mode: 'readwrite'}) !== 'granted' && await h.requestPermission({mode: 'readwrite'}) !== 'granted') return toast('DocDesk was not allowed to use that folder.'); await backupTo(h); end(); toast(`Backed up to “${h.name}”.`); } catch (e) { if (e.name !== 'AbortError') { console.error(e); toast('The backup could not be written there. Pick another folder.'); } } };
   if ($('#s-now', d)) $('#s-now', d).onclick = () => toFolder(dir); if ($('#s-folder', d)) $('#s-folder', d).onclick = () => toFolder(null);

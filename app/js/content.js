@@ -45,7 +45,10 @@ function cleanPaste(html) {
   const r2 = parse(out); $$('p', r2).forEach(p => { if (!p.textContent.trim() && !$('img,br', p)) p.remove(); else if ($('p,ul,ol,table,h1,h2,h3', p)) p.replaceWith(...p.childNodes); }); $$('span', r2).forEach(s => s.replaceWith(...s.childNodes));
   return r2.innerHTML;
 }
-const looksMarkdown = t => /^#{1,4}\s|^\s*[-*]\s+\S|\*\*[^*\n]+\*\*|^\|.+\|\s*$/m.test(t);
+const looksMarkdown = t => /^#{1,4}\s|^\s*[-*•]\s+\S|\*\*[^*\n]+\*\*|^\|.+\|\s*$|^\s*\d+[.)]\s+\S/m.test(t);
+// Lines broken at a fixed width belong together. Short lines, such as an address, stay on their own lines.
+const joinLines = a => a.length > 1 && a.slice(0, -1).every(l => l.length > 54) ? a.join(' ') : a.join('<br>');
+const capsHead = s => s.length < 70 && /\p{Lu}{4}/u.test(s) && s === s.toUpperCase() && !/[.,;:]$/.test(s);
 function markdown(t) {
   const inl = s => esc(s).replace(/`([^`]+)`/g, '$1').replace(/\*\*([^*]+)\*\*|__([^_{}]+)__/g, (m, a, b) => `<strong>${a || b}</strong>`).replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>').replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+)\)/g, '<a href="$2">$1</a>');
   const L = t.replace(/\r/g, '').split('\n'), out = []; let i = 0, m;
@@ -55,12 +58,12 @@ function markdown(t) {
     if ((m = s.match(/^(#{1,6})\s+(.*)/))) { const n = Math.min(3, m[1].length); out.push(`<h${n}>${inl(m[2].replace(/\*\*/g, ''))}</h${n}>`); i++; continue; }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(s)) { out.push('<hr>'); i++; continue; }
     if (/^\s*\|.*\|\s*$/.test(s)) { const rows = []; while (i < L.length && /^\s*\|.*\|\s*$/.test(L[i])) { if (!/^[\s|:\-]+$/.test(L[i])) rows.push(L[i].trim().slice(1, -1).split('|').map(c => inl(c.trim()))); i++; } out.push(`<table><tbody>${rows.map((r, j) => `<tr>${r.map(c => j ? `<td>${c}</td>` : `<th>${c}</th>`).join('')}</tr>`).join('')}</tbody></table>`); continue; }
-    if (/^\s*([-*•]|\d+[.)])\s+/.test(s)) { const ol = /^\s*\d/.test(s), re = ol ? /^\s*\d+[.)]\s+(.*)/ : /^\s*[-*•]\s+(.*)/, items = []; while (i < L.length && ((m = L[i].match(re)) || (items.length && /^\s{2,}\S/.test(L[i])))) { if (m) items.push(inl(m[1])); else items[items.length - 1] += ' ' + inl(L[i].trim()); i++; } out.push(`<${ol ? 'ol' : 'ul'}>${items.map(x => `<li>${x}</li>`).join('')}</${ol ? 'ol' : 'ul'}>`); continue; }
-    const para = []; while (i < L.length && L[i].trim() && !/^(#{1,6}\s|\s*\||\s*[-*•]\s|\s*\d+[.)]\s)/.test(L[i])) para.push(inl(L[i++].trim())); if (!para.length) para.push(inl(L[i++])); out.push(`<p>${para.join('<br>')}</p>`);
+    if (/^\s*([-*•]|\d+[.)])\s+/.test(s)) { const ol = /^\s*\d/.test(s), re = ol ? /^\s*\d+[.)]\s+(.*)/ : /^\s*[-*•]\s+(.*)/, items = []; while (i < L.length && ((m = L[i].match(re)) || (items.length && /^\s{2,}\S/.test(L[i])))) { if (m) items.push(inl(m[1])); else items[items.length - 1] += ' ' + inl(L[i].trim()); i++; } const no = ol ? parseInt(s) : 1; if (ol && items.length === 1 && s.trim().length < 70 && !/[.,;:!?]$/.test(s.trim())) { out.push(`<h2>${no}. ${items[0]}</h2>`); continue; } out.push(`<${ol ? 'ol' + (no > 1 ? ` start="${no}"` : '') : 'ul'}>${items.map(x => `<li>${x}</li>`).join('')}</${ol ? 'ol' : 'ul'}>`); continue; }
+    const para = []; while (i < L.length && L[i].trim() && !/^(#{1,6}\s|\s*\||\s*[-*•]\s|\s*\d+[.)]\s)/.test(L[i])) para.push(inl(L[i++].trim())); if (!para.length) para.push(inl(L[i++])); out.push(para.length === 1 && capsHead(para[0]) ? `<h2>${para[0]}</h2>` : `<p>${joinLines(para)}</p>`);
   }
   return cleanHtml(out.join(''));
 }
-const plainText = t => t.replace(/\r/g, '').split(/\n{2,}/).filter(s => s.trim()).map(p => `<p>${esc(p.trim()).replace(/\n/g, '<br>')}</p>`).join('');
+const plainText = t => t.replace(/\r/g, '').split(/\n{2,}/).filter(s => s.trim()).map(p => capsHead(p.trim()) ? `<h2>${esc(p.trim())}</h2>` : `<p>${joinLines(p.trim().split('\n').map(l => esc(l.trim())))}</p>`).join('');
 const fromText = t => looksMarkdown(t) ? markdown(t) : plainText(t);
 
 function blanksIn(html) { const t = parse(html).textContent, out = []; for (const m of t.matchAll(BLANK)) { const k = keyOf(m[1]); if (!out.includes(k)) out.push(k); } return out; }
