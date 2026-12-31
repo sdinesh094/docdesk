@@ -1,0 +1,5 @@
+# Windows setup files need Windows line endings, exactly as saved
+*.cmd -text
+*.ps1 -text
+app/lib/* -diff
+app/js/fonts.js -diff

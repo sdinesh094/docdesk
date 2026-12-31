@@ -1,0 +1,6 @@
+// Shown the first time DocDesk opens, so there is something to try. All details here are made up.
+const SEED = {
+  company: {id: 'co-example', name: 'Example Company Ltd', address: '100 Example Street\nSampletown, USA 00000', phone: '555 0100', email: 'hello@example.com', website: 'www.example.com', footerText: '',
+    logoSvg: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 60 60"><rect x="4" y="4" width="52" height="52" rx="10" fill="#17324f"/><path d="M18 14h17l8 8v24H18z" fill="#fff"/><path d="M35 14v8h8z" fill="#f3c95c"/><path d="M23 30h15M23 36h15M23 42h9" stroke="#17324f" stroke-width="2.4"/></svg>`},
+  doc: {id: 'doc-example', title: 'Sample offer letter', template: 't-offer', footerText: 'Sample only. Not a real offer of employment.', blanks: {candidate_name: 'Alex Morgan', candidate_address: '123 Example Street\nSampletown, USA 00000', job_title: 'Software Engineer', start_date: 'Monday, 1 February 2027', pay: 'US$110,000 per year, before tax', hours: 'Full time, 40 hours per week', place_of_work: 'Remote', reports_to: 'Head of Engineering', main_duties: 'You will design, build and maintain the software our customers use, and work with the product team to plan and deliver new features.', reply_by: 'Friday, 15 January 2027'}}
+};
